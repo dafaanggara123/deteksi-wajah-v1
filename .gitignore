@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.vscode/
+.idea/
+.env
+*.part
+.DS_Store
+# Dataset publik besar tidak diunggah ulang ke GitHub.
+dataset/emotion_test/**/*.jpg
+dataset/emotion_test/**/*.jpeg
+dataset/emotion_test/**/*.png
+dataset/age_test/**/*.jpg
+dataset/age_test/**/*.jpeg
+dataset/age_test/**/*.png
+# File model besar boleh diunduh melalui scripts/download_models.py.
+models/*.caffemodel

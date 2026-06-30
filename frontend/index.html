@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Aplikasi deteksi wajah realtime dengan API model, orientasi wajah, emosi, dan estimasi usia." />
+  <title>FaceVision Pro — Deteksi Wajah Realtime</title>
+  <link rel="stylesheet" href="/assets/css/styles.css?v=20260630-preview-fix" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">FV</div>
+        <div>
+          <strong>FaceVision Pro</strong>
+          <span>Realtime Face Analysis API</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <a href="/docs" target="_blank" rel="noreferrer">Dokumentasi API</a>
+        <button id="checkApiBtn" class="button secondary" type="button">Periksa Model</button>
+      </div>
+    </header>
+
+    <section class="intro-panel">
+      <div>
+        <span class="eyebrow">Computer Vision Project</span>
+        <h1>Deteksi wajah realtime yang responsif, transparan, dan dapat diuji.</h1>
+        <p>
+          Frame webcam dikirim ke FastAPI. Backend mendeteksi wajah dan landmark,
+          menghitung arah kepala, menganalisis empat kategori emosi, serta memperkirakan rentang usia.
+        </p>
+      </div>
+      <div class="system-status">
+        <div class="status-heading">
+          <span id="apiDot" class="status-dot"></span>
+          <div>
+            <strong id="apiStatus">Memeriksa API…</strong>
+            <small id="modelSummary">Menunggu status model</small>
+          </div>
+        </div>
+        <div id="modelChips" class="model-chips"></div>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <article class="panel camera-panel">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Live camera</span>
+            <h2>Video Webcam Realtime</h2>
+          </div>
+          <span id="cameraBadge" class="badge neutral">Kamera mati</span>
+        </div>
+
+        <div id="cameraWrapper" class="camera-wrapper">
+          <video id="cameraVideo" autoplay muted playsinline></video>
+          <canvas id="overlayCanvas" aria-label="Lapisan hasil deteksi"></canvas>
+          <div id="cameraPlaceholder" class="camera-placeholder">
+            <div class="scan-symbol" aria-hidden="true"></div>
+            <strong>Kamera belum aktif</strong>
+            <span>Tekan “Mulai Kamera” dan izinkan akses webcam.</span>
+          </div>
+        </div>
+        <canvas id="captureCanvas" hidden></canvas>
+
+        <div class="camera-controls">
+          <button id="startButton" class="button primary" type="button">Mulai Kamera</button>
+          <button id="stopButton" class="button dark" type="button" disabled>Stop</button>
+          <button id="snapshotButton" class="button secondary" type="button" disabled>Screenshot</button>
+          <button id="resetButton" class="button secondary" type="button">Reset</button>
+        </div>
+
+        <div class="control-grid">
+          <label>
+            <span>Target FPS</span>
+            <select id="targetFps">
+              <option value="1">1 FPS</option>
+              <option value="2">2 FPS</option>
+              <option value="5" selected>5 FPS</option>
+              <option value="8">8 FPS</option>
+              <option value="10">10 FPS</option>
+            </select>
+          </label>
+          <label class="switch-row">
+            <span>Cermin kamera</span>
+            <input id="mirrorToggle" type="checkbox" checked />
+          </label>
+          <label class="switch-row">
+            <span>Analisis emosi</span>
+            <input id="emotionToggle" type="checkbox" checked />
+          </label>
+          <label class="switch-row">
+            <span>Estimasi usia</span>
+            <input id="ageToggle" type="checkbox" checked />
+          </label>
+          <label class="switch-row">
+            <span>Landmark debug</span>
+            <input id="landmarkToggle" type="checkbox" />
+          </label>
+        </div>
+
+        <div id="cameraMessage" class="inline-message info">
+          Frame kamera diproses sementara di memori dan tidak disimpan otomatis.
+        </div>
+      </article>
+
+      <aside class="panel result-panel">
+        <div class="panel-heading">
+          <div>
+            <span class="eyebrow">Inference result</span>
+            <h2>Hasil Deteksi & Statistik</h2>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card"><span>Jumlah Wajah</span><strong id="faceCount">0</strong></div>
+          <div class="metric-card"><span>Frame Diproses</span><strong id="frameCount">0</strong></div>
+          <div class="metric-card"><span>Latency API</span><strong id="latencyValue">0 ms</strong></div>
+          <div class="metric-card"><span>FPS Aktual</span><strong id="actualFps">0.0</strong></div>
+          <div class="metric-card"><span>Inferensi Model</span><strong id="inferenceValue">0 ms</strong></div>
+          <div class="metric-card"><span>Detektor</span><strong id="detectorValue">0 ms</strong></div>
+        </div>
+
+        <div class="subheading-row">
+          <h3>Daftar Wajah Terdeteksi</h3>
+          <span id="detectionState" class="badge neutral">Menunggu</span>
+        </div>
+        <div id="faceList" class="face-list">
+          <div class="empty-state">Belum ada hasil deteksi.</div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="panel response-panel">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">JavaScript response</span>
+          <h2>Output Respons API</h2>
+        </div>
+        <button id="copyJsonButton" class="button secondary compact" type="button">Salin JSON</button>
+      </div>
+      <div class="response-meta">
+        <div><span>Status HTTP</span><strong id="httpStatus">Belum ada request</strong></div>
+        <div><span>Status proses</span><strong id="processStatus">Menunggu</strong></div>
+        <div><span>Waktu respons klien</span><strong id="clientResponseTime">0 ms</strong></div>
+        <div><span>Waktu deteksi</span><strong id="detectionTime">–</strong></div>
+      </div>
+      <pre id="jsonOutput">{
+  "message": "Belum ada data deteksi"
+}</pre>
+      <details class="debug-panel">
+        <summary>Informasi koordinat dan debug</summary>
+        <pre id="debugOutput">Belum ada data.</pre>
+      </details>
+    </section>
+
+    <section class="panel upload-panel">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">Image test</span>
+          <h2>Uji Satu Gambar melalui API</h2>
+        </div>
+      </div>
+      <div class="upload-grid">
+        <label class="drop-zone" for="imageInput">
+          <input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" />
+          <strong>Pilih gambar wajah</strong>
+          <span>JPG, PNG, atau WebP. Maksimal 8 MB.</span>
+        </label>
+
+        <div class="upload-result-column">
+          <div id="uploadPreviewWrapper" class="upload-preview-wrapper">
+            <img id="uploadPreview" alt="Pratinjau gambar yang diunggah" hidden />
+            <canvas id="uploadOverlay" hidden></canvas>
+            <span id="uploadPlaceholder">Pratinjau hasil akan muncul di sini.</span>
+          </div>
+
+          <div class="image-result-actions" aria-label="Aksi hasil prediksi gambar">
+            <button
+              id="downloadPredictionButton"
+              class="download-result-button"
+              type="button"
+              disabled
+              aria-disabled="true"
+            >
+              Unduh Hasil Prediksi
+            </button>
+            <button
+              id="downloadPredictionJsonButton"
+              class="download-json-button"
+              type="button"
+              disabled
+              aria-disabled="true"
+            >
+              Unduh JSON
+            </button>
+          </div>
+
+          <p id="uploadActionStatus" class="upload-action-status" aria-live="polite">
+            Pilih gambar untuk mengaktifkan tombol unduh.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel dataset-panel">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">Dataset package</span>
+          <h2>Sistem Dataset yang Disertakan</h2>
+        </div>
+      </div>
+      <div class="dataset-grid">
+        <div>
+          <strong>FER-2013 subset</strong>
+          <p>Empat kelas: angry, happy, neutral, dan sad. Digunakan untuk evaluasi emosi.</p>
+          <code>dataset/emotion_test/</code>
+        </div>
+        <div>
+          <strong>UTKFace subset</strong>
+          <p>Dikelompokkan menjadi tujuh rentang usia. Digunakan untuk evaluasi estimasi usia.</p>
+          <code>dataset/age_test/</code>
+        </div>
+        <div>
+          <strong>Script persiapan</strong>
+          <p>Memilih subset seimbang dan membuat CSV label secara reproducible.</p>
+          <code>scripts/prepare_*.py</code>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <p>
+        Prediksi emosi adalah klasifikasi ekspresi visual, bukan pembacaan kondisi psikologis.
+        Usia adalah estimasi model dan dapat meleset.
+      </p>
+    </footer>
+  </main>
+
+  <script src="/assets/js/app.js?v=20260630-preview-fix" defer></script>
+</body>
+</html>
